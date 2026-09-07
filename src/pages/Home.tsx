@@ -24,7 +24,15 @@ export default function Home() {
   const [testimonialsList, setTestimonialsList] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const [heroImage, setHeroImage] = useState('/hero.jpg');
+  // Fast cached or optimized default hero image to prevent any layout shift or network delay
+  const [heroImage, setHeroImage] = useState<string>(() => {
+    try {
+      return localStorage.getItem('codextreme_hero_image') || '/hero.webp';
+    } catch {
+      return '/hero.webp';
+    }
+  });
+  const [isHeroLoaded, setIsHeroLoaded] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -36,10 +44,17 @@ export default function Home() {
           setGalleryPreview(data.gallery.slice(0, 4));
           if (!data.settings?.hero_image) {
             const marketer = data.gallery.find((i: any) => i.title?.toLowerCase().includes("marketer"));
-            if (marketer) setHeroImage(marketer.image_url);
+            if (marketer && marketer.image_url) {
+              setHeroImage(marketer.image_url);
+              try { localStorage.setItem('codextreme_hero_image', marketer.image_url); } catch {}
+            }
           }
         }
-        if (data.settings?.hero_image) setHeroImage(data.settings.hero_image);
+        if (data.settings?.hero_image) {
+          const newHero = data.settings.hero_image;
+          setHeroImage(newHero);
+          try { localStorage.setItem('codextreme_hero_image', newHero); } catch {}
+        }
         if (data.testimonials) {
           setTestimonialsList(data.testimonials);
         }
@@ -98,13 +113,43 @@ export default function Home() {
                 transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
                 className="relative aspect-[3/4] max-w-[500px] mx-auto overflow-hidden rounded-[2.5rem] border-8 border-background bg-muted shadow-[0_40px_80px_-15px_rgba(0,0,0,0.3)]"
               >
-                <img
-                  src={heroImage}
-                  alt="CodeXtreme Hero"
-                  className="h-full w-full object-cover hover:scale-105 transition-all duration-700"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                {heroImage.includes('hero.webp') || heroImage.includes('hero.jpg') ? (
+                  <picture>
+                    <source srcSet="/hero-sm.webp" media="(max-width: 640px)" type="image/webp" />
+                    <source srcSet="/hero.webp" type="image/webp" />
+                    <source srcSet="/hero.jpg" type="image/jpeg" />
+                    <img
+                      src="/hero.webp"
+                      alt="CodeXtreme ICT Academy"
+                      width={500}
+                      height={667}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      onLoad={() => setIsHeroLoaded(true)}
+                      className={`h-full w-full object-cover transition-all duration-700 hover:scale-105 ${
+                        isHeroLoaded ? 'opacity-100 filter-none' : 'opacity-90 blur-[1px]'
+                      }`}
+                      referrerPolicy="no-referrer"
+                    />
+                  </picture>
+                ) : (
+                  <img
+                    src={heroImage}
+                    alt="CodeXtreme Hero"
+                    width={500}
+                    height={667}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    onLoad={() => setIsHeroLoaded(true)}
+                    className={`h-full w-full object-cover transition-all duration-700 hover:scale-105 ${
+                      isHeroLoaded ? 'opacity-100 filter-none' : 'opacity-90 blur-[1px]'
+                    }`}
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none" />
               </motion.div>
               
               {/* Floating Tech Elements */}

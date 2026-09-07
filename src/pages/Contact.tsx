@@ -12,7 +12,7 @@ import { api } from '@/lib/api';
 
 export default function Contact() {
   const [submitted, setSubmitted] = useState(false);
-
+  const [lastSentData, setLastSentData] = useState<{ email?: string; subject?: string; message?: string; name?: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -20,14 +20,27 @@ export default function Contact() {
     setIsLoading(true);
 
     const formData = new FormData(e.target as HTMLFormElement);
+    const firstName = String(formData.get('first_name') || '');
+    const lastName = String(formData.get('last_name') || '');
+    const email = String(formData.get('email') || '');
+    const subject = String(formData.get('subject') || '');
+    const message = String(formData.get('message') || '');
+
     const data = {
-      first_name: formData.get('first_name'),
-      last_name: formData.get('last_name'),
-      email: formData.get('email'),
-      subject: formData.get('subject'),
-      message: formData.get('message'),
+      first_name: firstName,
+      last_name: lastName,
+      email: email,
+      subject: subject,
+      message: message,
       created_at: new Date().toISOString()
     };
+
+    setLastSentData({
+      name: `${firstName} ${lastName}`.trim(),
+      email,
+      subject,
+      message
+    });
 
     try {
       const result = await api.submitForm('contact', data);
@@ -35,11 +48,11 @@ export default function Contact() {
       if (result.success) {
         setSubmitted(true);
       } else {
-        alert('Failed to send message. Please try again.');
+        alert('Failed to send message. Please try again or email us directly at codextremeng@gmail.com.');
       }
     } catch (error) {
       console.error('Submission error:', error);
-      alert('An error occurred. Please check your connection.');
+      alert('An error occurred. You can also reach us directly at codextremeng@gmail.com.');
     } finally {
       setIsLoading(false);
     }
@@ -122,24 +135,48 @@ export default function Contact() {
                   <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="flex flex-col items-center justify-center h-full text-center gap-8 py-20"
+                    className="flex flex-col items-center justify-center h-full text-center gap-6 py-16"
                   >
-                    <div className="flex h-24 w-24 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <MessageSquare size={56} />
+                    <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <MessageSquare size={44} />
                     </div>
-                    <div className="flex flex-col gap-2">
-                      <h3 className="text-4xl font-black uppercase tracking-tighter">Message Sent!</h3>
-                      <p className="text-muted-foreground max-w-md font-medium">
-                        We've received your transmission. Our team will get back to you within 24 hours.
+                    <div className="flex flex-col gap-3 max-w-md">
+                      <h3 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter">Message Delivered!</h3>
+                      <p className="text-muted-foreground font-medium text-base">
+                        Your message has been forwarded to <strong className="text-foreground">codextremeng@gmail.com</strong> and copied (CC/BCC) to <strong className="text-foreground">habeox@gmail.com</strong> & <strong className="text-foreground">fidelissibe@gmail.com</strong>.
                       </p>
                     </div>
-                    <Button onClick={() => setSubmitted(false)} variant="outline" className="h-14 px-10 rounded-full font-bold">Send Another Message</Button>
+
+                    <div className="flex flex-col sm:flex-row items-center gap-4 mt-2">
+                      <Button onClick={() => setSubmitted(false)} variant="outline" className="h-12 px-8 rounded-full font-bold">
+                        Send Another Message
+                      </Button>
+                      {lastSentData && (
+                        <a
+                          href={`mailto:codextremeng@gmail.com?cc=habeox@gmail.com,fidelissibe@gmail.com&subject=${encodeURIComponent(lastSentData.subject || 'Inquiry')}&body=${encodeURIComponent(
+                            `Hello CodeXtreme,\n\n${lastSentData.message || ''}\n\nFrom:\n${lastSentData.name || ''}\n${lastSentData.email || ''}`
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition-opacity"
+                        >
+                          <Mail size={16} /> Open in Email App
+                        </a>
+                      )}
+                    </div>
                   </motion.div>
                 ) : (
                   <div className="flex flex-col gap-10">
                     <div className="flex flex-col gap-2">
-                      <h2 className="text-3xl font-black uppercase tracking-tighter">Send a Message</h2>
-                      <p className="text-muted-foreground font-medium">Fill out the form and we'll be in touch shortly.</p>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-3xl font-black uppercase tracking-tighter">Send a Message</h2>
+                        <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary">
+                          <Mail className="h-3 w-3" /> To codextremeng@gmail.com
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground font-medium text-sm sm:text-base">
+                        Fill out the form below. Any message submitted here is delivered directly to <strong className="text-foreground">codextremeng@gmail.com</strong>.
+                      </p>
                     </div>
                     <form onSubmit={handleSubmit} className="flex flex-col gap-8">
                       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
@@ -165,7 +202,7 @@ export default function Contact() {
                         <Textarea name="message" placeholder="Type your message here..." rows={5} className="rounded-xl bg-background/50 border-muted resize-none p-4" required />
                       </div>
                       <Button type="submit" size="lg" className="h-16 text-lg font-black uppercase tracking-widest rounded-full shadow-xl shadow-primary/20" disabled={isLoading}>
-                        {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Send Transmission'} <Send className="ml-2 h-5 w-5" />
+                        {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Send Message'} <Send className="ml-2 h-5 w-5" />
                       </Button>
                     </form>
                   </div>
